@@ -353,6 +353,20 @@ function dropDuplicateViews(list0: DimensionString[]): DimensionString[] {
     // A section/side view prints its depth as "455, 40, 5": one real width then two tiny clearances.
     const w = d.columns.map((c) => c.width);
     if (w.length === 3 && w[0] >= 300 && w[1] <= 60 && w[2] <= 60) return false;
+    // Two dimension rows stacked over the same elevation (e.g. 4 bays and then 3 bays, both 4400 overall) are
+    // the same wall measured twice, not two walls.
+    {
+      const idx = list0.indexOf(d);
+      const dup = list0.some((o, j) => {
+        if (j >= idx || o.page !== d.page || Math.abs(o.overall - d.overall) > 2) return false;
+        if (typeof o.rowX0 === "number" && typeof o.rowX1 === "number" && typeof d.rowX0 === "number" && typeof d.rowX1 === "number") {
+          const ov = Math.min(o.rowX1, d.rowX1) - Math.max(o.rowX0, d.rowX0);
+          return ov > 0.8 * Math.min(o.rowX1 - o.rowX0, d.rowX1 - d.rowX0);
+        }
+        return true;
+      });
+      if (dup) return false;
+    }
     // A plan view's depth dimension ("30 + 630") is a short string with a tiny clearance column. It is not a run
     // of cabinets when the same page also carries a full-length wall.
     if (w.length <= 3 && w.some((x) => x <= 40) && w.reduce((a, b) => a + b, 0) <= 800 &&
